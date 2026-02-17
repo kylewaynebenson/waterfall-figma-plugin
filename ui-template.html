@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  /* ——— Figma-native design tokens ———
+     Figma injects --figma-color-* variables on <html> when themeColors: true.
+     We alias them with our own names so we can provide fallbacks without
+     creating circular self-references that break theme switching. */
+  :root {
+    --color-bg: var(--figma-color-bg, #2c2c2c);
+    --color-bg-secondary: var(--figma-color-bg-secondary, #383838);
+    --color-bg-tertiary: var(--figma-color-bg-tertiary, #444);
+    --color-text: var(--figma-color-text, #e5e5e5);
+    --color-text-secondary: var(--figma-color-text-secondary, #b3b3b3);
+    --color-text-tertiary: var(--figma-color-text-tertiary, #8c8c8c);
+    --color-border: var(--figma-color-border, #444);
+    --color-bg-brand: var(--figma-color-bg-brand, #0d99ff);
+    --color-bg-brand-hover: var(--figma-color-bg-brand-hover, #0b87e0);
+    --color-bg-hover: var(--figma-color-bg-hover, #3a3a3a);
+    --radius: 6px;
+    --font: "Inter", system-ui, -apple-system, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    font-family: var(--font);
+    font-size: 11px;
+    color: var(--color-text);
+    background: var(--color-bg);
+    overflow: hidden;
+  }
+
+  /* Layout */
+  .plugin {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .controls {
+    flex-shrink: 0;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-bottom: 1px solid var(--color-border);
+    overflow-y: auto;
+    max-height: 65%;
+  }
+
+  .results-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .results-header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .results-header .count {
+    color: var(--color-text-secondary);
+    font-size: 11px;
+  }
+
+  .results-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
+
+  .waterfall-list {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 12px;
+  }
+
+  .waterfall-word {
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--color-text);
+    cursor: default;
+    transition: color 0.1s;
+    white-space: nowrap;
+  }
+  .waterfall-word:hover {
+    color: var(--color-bg-brand);
+  }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+    gap: 6px;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .empty-state svg {
+    opacity: 0.3;
+    margin-bottom: 4px;
+  }
+
+  /* Section labels */
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+  }
+
+  /* Form rows */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .row-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* Inputs — Figma style */
+  input[type="text"],
+  input[type="number"],
+  select {
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-secondary);
+    color: var(--color-text);
+    font-family: var(--font);
+    font-size: 11px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus,
+  input[type="number"]:focus,
+  select:focus {
+    border-color: var(--color-bg-brand);
+  }
+  input[type="text"]::placeholder {
+    color: var(--color-text-tertiary);
+  }
+
+  select {
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg width='8' height='5' viewBox='0 0 8 5' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L4 4L7 1' stroke='%23999' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 22px;
+  }
+
+  /* Range slider */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-bg-tertiary);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--color-bg-brand);
+    cursor: pointer;
+    border: 2px solid var(--color-bg);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.15);
+  }
+
+  /* Buttons */
+  .btn {
+    height: 28px;
+    padding: 0 12px;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--color-bg-brand);
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background: var(--color-bg-brand-hover);
+  }
+  .btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .btn-secondary {
+    background: var(--color-bg-tertiary);
+    color: var(--color-text);
+  }
+  .btn-secondary:hover {
+    background: var(--color-bg-hover);
+  }
+  .btn-ghost {
+    background: none;
+    color: var(--color-text-secondary);
+    padding: 0 6px;
+  }
+  .btn-ghost:hover {
+    color: var(--color-text);
+  }
+
+  /* Font info badge */
+  .font-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font-size: 11px;
+    color: var(--color-text);
+  }
+  .font-badge .family {
+    font-weight: 600;
+  }
+  .font-badge .style {
+    color: var(--color-text-secondary);
+  }
+  .font-badge .meta {
+    margin-left: auto;
+    color: var(--color-text-tertiary);
+    font-size: 10px;
+  }
+
+  /* Progress */
+  .progress-bar {
+    height: 2px;
+    background: var(--color-bg-tertiary);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .progress-bar .fill {
+    height: 100%;
+    background: var(--color-bg-brand);
+    transition: width 0.2s;
+    width: 0%;
+  }
+
+  /* Width input group */
+  .width-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .width-group input[type="range"] { flex: 1; }
+  .width-group input[type="number"] { width: 60px; text-align: center; }
+
+  /* Flex helpers */
+  .flex-1 { flex: 1; }
+  .gap-4 { gap: 4px; }
+  .gap-6 { gap: 6px; }
+
+  /* Hidden file input */
+  .file-input { display: none; }
+
+  /* Tooltip text */
+  .hint {
+    font-size: 10px;
+    color: var(--color-text-tertiary);
+    line-height: 1.3;
+  }
+
+  /* Error display */
+  .error-msg {
+    font-size: 11px;
+    color: #f24822;
+    padding: 4px 0;
+  }
+
+  /* Font dropdown pair */
+  .font-selects {
+    display: flex;
+    gap: 2%;
+  }
+  .font-selects * {
+    flex: 1;
+    max-width: 49%;
+  }
+
+  /* Text case buttons */
+  .case-group {
+    display: flex;
+    gap: 0px;
+    margin-left: -2px;
+  }
+
+  .case-btn {
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-secondary);
+    color: var(--color-text-secondary);
+    font-family: var(--font);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .case-btn:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+  .case-btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+  .case-btn.active {
+    background: var(--color-bg-brand);
+    border-color: var(--color-bg-brand);
+    color: #fff;
+  }
+
+  /* Actions row */
+  .actions-row {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+  .actions-row .btn { flex: 1; }
+
+  /* Loading spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--color-bg-tertiary);
+    border-top-color: var(--color-bg-brand);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    display: inline-block;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-bg-tertiary);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-bg-hover);
+  }
+</style>
+</head>
+<body>
+<div class="plugin">
+  <!-- Controls -->
+  <div class="controls">
+    <!-- 1. Font -->
+    <div class="row-stack">
+      <div class="section-label">Font</div>
+      <div class="font-selects">
+        <select id="fontFamily"></select>
+        <select id="fontStyle"></select>
+      </div>
+      <div class="row gap-6">
+        <div class="row gap-4" style="flex:1">
+          <label style="color:var(--color-text-secondary);white-space:nowrap;">Size</label>
+          <input type="number" id="fontSize" value="80" min="1" max="500" style="width:54px;text-align:center;">
+        </div>
+        <div class="case-group">
+          <button class="case-btn active" data-case="ORIGINAL" title="As-is">Aa</button>
+          <button class="case-btn" data-case="UPPER" title="Uppercase">AA</button>
+          <button class="case-btn" data-case="LOWER" title="Lowercase">aa</button>
+          <button class="case-btn" data-case="TITLE" title="Capitalize">Ab</button>
+        </div>
+      </div>
+      <div class="hint">Select a text layer to auto-detect font settings, or choose above.</div>
+    </div>
+
+    <!-- 2. Dictionary -->
+    <div class="row-stack">
+      <div class="section-label">Dictionary</div>
+      <div class="row gap-4">
+        <select id="dictSelect" class="flex-1">
+          <option value="latin" selected>Basic Latin</option>
+          <option value="cyrillic">Cyrillic</option>
+          <option value="greek">Greek</option>
+          <option value="latin-extended">Latin Extended</option>
+          <option value="custom">Custom (.txt upload)</option>
+        </select>
+        <input type="file" id="dictFile" accept=".txt" class="file-input">
+        <button id="dictUploadBtn" class="btn btn-secondary" style="display:none;">Upload</button>
+      </div>
+      <div id="dictInfo" class="hint">Basic Latin — loading…</div>
+    </div>
+
+    <!-- 3. Width -->
+    <div class="row-stack">
+      <div class="section-label">Target Width</div>
+      <div class="row gap-4">
+        <input type="text" id="refWord" placeholder="Type a reference word…" class="flex-1">
+      </div>
+      <div class="width-group">
+        <input type="range" id="widthSlider" min="10" max="1200" value="200" step="5">
+        <input type="number" id="widthNum" min="10" max="1200" value="200" step="5" style="width:60px;text-align:center;">
+        <span style="color:var(--color-text-tertiary);">px</span>
+      </div>
+    </div>
+
+    <!-- 4. Must include -->
+    <div class="row-stack">
+      <div class="section-label">Must Include</div>
+      <div class="row gap-4">
+        <input type="text" id="mustInclude" placeholder="e.g. a, e, s" class="flex-1">
+        <button id="randomizeBtn" class="btn btn-secondary">Shuffle</button>
+      </div>
+    </div>
+
+    <!-- Generate / Measure -->
+    <div class="row gap-4">
+      <button id="measureBtn" class="btn btn-primary flex-1">Find Words</button>
+    </div>
+    <div id="progressWrap" class="progress-bar" style="display:none;">
+      <div class="fill" id="progressFill"></div>
+    </div>
+    <div id="errorMsg" class="error-msg" style="display:none;"></div>
+  </div>
+
+  <!-- Results -->
+  <div class="results-area">
+    <div class="results-header">
+      <span id="resultsTitle" style="font-weight:600;">Results</span>
+      <span id="resultsCount" class="count"></span>
+    </div>
+    <div class="results-scroll" id="resultsScroll">
+      <div class="empty-state" id="emptyState">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M4 6h16M4 10h16M4 14h10M4 18h6"/>
+        </svg>
+        <div>Select a font and click <b>Find Words</b><br>to generate your waterfall.</div>
+      </div>
+      <div class="waterfall-list" id="waterfallList" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Bottom actions -->
+  <div class="actions-row">
+    <button id="insertBtn" class="btn btn-primary" disabled>Insert into Figma</button>
+  </div>
+</div>
+
+<script>
+// ——————————————————————————————————————————————
+// Word lists (bundled)
+// ——————————————————————————————————————————————
+const WORD_LISTS = {};
+
+WORD_LISTS["latin"] = `WORDS_LATIN_PLACEHOLDER`;
+
+WORD_LISTS["cyrillic"] = `WORDS_CYRILLIC_PLACEHOLDER`;
+
+WORD_LISTS["greek"] = `WORDS_GREEK_PLACEHOLDER`;
+
+WORD_LISTS["latin-extended"] = `WORDS_LATIN_EXTENDED_PLACEHOLDER`;
+
+function parseWordList(raw) {
+  return raw
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l.length > 0 && !l.startsWith('//'));
+}
+
+// ——————————————————————————————————————————————
+// State
+// ——————————————————————————————————————————————
+let currentWords = [];
+let resultWords = [];
+let allFamilies = {};
+let currentFont = { family: "Inter", style: "Regular" };
+let currentTargetWidth = 200;
+let isShuffled = false;
+
+// ——————————————————————————————————————————————
+// DOM refs
+// ——————————————————————————————————————————————
+const $fontFamily = document.getElementById('fontFamily');
+const $fontStyle = document.getElementById('fontStyle');
+const $fontSize = document.getElementById('fontSize');
+const $dictSelect = document.getElementById('dictSelect');
+const $dictFile = document.getElementById('dictFile');
+const $dictUploadBtn = document.getElementById('dictUploadBtn');
+const $dictInfo = document.getElementById('dictInfo');
+const $refWord = document.getElementById('refWord');
+const $widthSlider = document.getElementById('widthSlider');
+const $widthNum = document.getElementById('widthNum');
+const $mustInclude = document.getElementById('mustInclude');
+const $randomizeBtn = document.getElementById('randomizeBtn');
+const $measureBtn = document.getElementById('measureBtn');
+const $progressWrap = document.getElementById('progressWrap');
+const $progressFill = document.getElementById('progressFill');
+const $errorMsg = document.getElementById('errorMsg');
+const $resultsTitle = document.getElementById('resultsTitle');
+const $resultsCount = document.getElementById('resultsCount');
+const $emptyState = document.getElementById('emptyState');
+const $waterfallList = document.getElementById('waterfallList');
+const $insertBtn = document.getElementById('insertBtn');
+const $caseBtns = document.querySelectorAll('.case-btn');
+
+// ——————————————————————————————————————————————
+// Populate fonts
+// ——————————————————————————————————————————————
+function populateFonts(families) {
+  allFamilies = families;
+  const sortedNames = Object.keys(families).sort((a, b) => a.localeCompare(b));
+
+  $fontFamily.innerHTML = '';
+  for (const name of sortedNames) {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    $fontFamily.appendChild(opt);
+  }
+
+  // Try to select current font
+  if (currentFont.family && families[currentFont.family]) {
+    $fontFamily.value = currentFont.family;
+  }
+  populateStyles();
+}
+
+function populateStyles() {
+  const family = $fontFamily.value;
+  const styles = allFamilies[family] || [];
+  $fontStyle.innerHTML = '';
+  for (const s of styles) {
+    const opt = document.createElement('option');
+    opt.value = s;
+    opt.textContent = s;
+    $fontStyle.appendChild(opt);
+  }
+  if (currentFont.style && styles.includes(currentFont.style)) {
+    $fontStyle.value = currentFont.style;
+  }
+}
+
+$fontFamily.addEventListener('change', () => {
+  populateStyles();
+});
+
+// ——————————————————————————————————————————————
+// Dictionary
+// ——————————————————————————————————————————————
+function loadDictionary() {
+  const val = $dictSelect.value;
+  if (val === 'custom') {
+    $dictUploadBtn.style.display = '';
+    $dictInfo.textContent = 'Upload a .txt file (one word per line).';
+    return;
+  }
+  $dictUploadBtn.style.display = 'none';
+
+  const raw = WORD_LISTS[val];
+  if (!raw) {
+    $dictInfo.textContent = 'Dictionary not found.';
+    currentWords = [];
+    return;
+  }
+  currentWords = parseWordList(raw);
+  const labels = {
+    'latin': 'Basic Latin',
+    'cyrillic': 'Cyrillic',
+    'greek': 'Greek',
+    'latin-extended': 'Latin Extended',
+  };
+  $dictInfo.textContent = `${labels[val] || val} — ${currentWords.length.toLocaleString()} words loaded`;
+}
+
+$dictSelect.addEventListener('change', loadDictionary);
+
+$dictUploadBtn.addEventListener('click', () => {
+  $dictFile.click();
+});
+
+$dictFile.addEventListener('change', () => {
+  const file = $dictFile.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    currentWords = parseWordList(e.target.result);
+    $dictInfo.textContent = `Custom — ${currentWords.length.toLocaleString()} words loaded from ${file.name}`;
+  };
+  reader.readAsText(file);
+});
+
+// Init dictionary
+loadDictionary();
+
+// ——————————————————————————————————————————————
+// Width controls
+// ——————————————————————————————————————————————
+$widthSlider.addEventListener('input', () => {
+  $widthNum.value = $widthSlider.value;
+  currentTargetWidth = parseInt($widthSlider.value, 10);
+});
+$widthNum.addEventListener('input', () => {
+  let v = parseInt($widthNum.value, 10);
+  if (isNaN(v)) return;
+  v = Math.max(10, Math.min(1200, v));
+  $widthSlider.value = v;
+  currentTargetWidth = v;
+});
+
+// Reference word — debounced measurement
+let refTimeout = null;
+$refWord.addEventListener('input', () => {
+  clearTimeout(refTimeout);
+  const word = $refWord.value.trim();
+  if (!word) return;
+  refTimeout = setTimeout(() => {
+    parent.postMessage({
+      pluginMessage: {
+        type: 'measure-reference',
+        word,
+        fontFamily: $fontFamily.value,
+        fontStyle: $fontStyle.value,
+        fontSize: parseInt($fontSize.value, 10) || 80,
+        letterSpacing: { value: 0, unit: "PIXELS" },
+        textCase: getTextCase(),
+        openTypeFeatures: {},
+      }
+    }, '*');
+  }, 300);
+});
+
+// ——————————————————————————————————————————————
+// Text case
+// ——————————————————————————————————————————————
+function getTextCase() {
+  const active = document.querySelector('.case-btn.active');
+  return active ? active.dataset.case : 'ORIGINAL';
+}
+
+$caseBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    $caseBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+// ——————————————————————————————————————————————
+// Shuffle (Fisher-Yates)
+// ——————————————————————————————————————————————
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+$randomizeBtn.addEventListener('click', () => {
+  if (resultWords.length === 0) return;
+  resultWords = shuffle(resultWords);
+  renderResults(resultWords);
+});
+
+// ——————————————————————————————————————————————
+// Measure button
+// ——————————————————————————————————————————————
+$measureBtn.addEventListener('click', () => {
+  if (currentWords.length === 0) {
+    showError('No dictionary loaded.');
+    return;
+  }
+  clearError();
+  $measureBtn.disabled = true;
+  $measureBtn.textContent = 'Measuring…';
+  $progressWrap.style.display = '';
+  $progressFill.style.width = '0%';
+
+  const mustIncludeRaw = $mustInclude.value.trim();
+  const mustInclude = mustIncludeRaw
+    ? mustIncludeRaw.split(',').map(s => s.trim()).filter(s => s.length > 0)
+    : [];
+
+  parent.postMessage({
+    pluginMessage: {
+      type: 'measure-words',
+      words: currentWords,
+      fontFamily: $fontFamily.value,
+      fontStyle: $fontStyle.value,
+      fontSize: parseInt($fontSize.value, 10) || 80,
+      letterSpacing: { value: 0, unit: "PIXELS" },
+      textCase: getTextCase(),
+      openTypeFeatures: {},
+      targetWidth: currentTargetWidth,
+      granularity: 5,
+      mustInclude,
+    }
+  }, '*');
+});
+
+// ——————————————————————————————————————————————
+// Insert into Figma
+// ——————————————————————————————————————————————
+$insertBtn.addEventListener('click', () => {
+  if (resultWords.length === 0) return;
+  $insertBtn.disabled = true;
+  $insertBtn.textContent = 'Generating…';
+
+  parent.postMessage({
+    pluginMessage: {
+      type: 'generate-frame',
+      words: resultWords,
+      fontFamily: $fontFamily.value,
+      fontStyle: $fontStyle.value,
+      fontSize: parseInt($fontSize.value, 10) || 80,
+      letterSpacing: { value: 0, unit: "PIXELS" },
+      textCase: getTextCase(),
+      openTypeFeatures: {},
+      targetWidth: currentTargetWidth,
+    }
+  }, '*');
+});
+
+// ——————————————————————————————————————————————
+// Render results
+// ——————————————————————————————————————————————
+function renderResults(words) {
+  if (words.length === 0) {
+    $emptyState.innerHTML = `
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>
+      </svg>
+      <div>No words match this width.<br>Try adjusting the slider or changing the font.</div>
+    `;
+    $emptyState.style.display = '';
+    $waterfallList.style.display = 'none';
+    $resultsCount.textContent = '0 words';
+    $insertBtn.disabled = true;
+    return;
+  }
+
+  $emptyState.style.display = 'none';
+  $waterfallList.style.display = '';
+  $waterfallList.innerHTML = '';
+  $resultsCount.textContent = `${words.length} word${words.length !== 1 ? 's' : ''}`;
+
+  for (const w of words) {
+    const div = document.createElement('div');
+    div.className = 'waterfall-word';
+    div.textContent = w;
+    $waterfallList.appendChild(div);
+  }
+
+  $insertBtn.disabled = false;
+  $insertBtn.textContent = 'Insert into Figma';
+}
+
+// ——————————————————————————————————————————————
+// Error helpers
+// ——————————————————————————————————————————————
+function showError(msg) {
+  $errorMsg.textContent = msg;
+  $errorMsg.style.display = '';
+}
+function clearError() {
+  $errorMsg.style.display = 'none';
+}
+
+// ——————————————————————————————————————————————
+// Message handler from plugin backend
+// ——————————————————————————————————————————————
+window.onmessage = (event) => {
+  const msg = event.data.pluginMessage;
+  if (!msg) return;
+
+  if (msg.type === 'font-list') {
+    populateFonts(msg.families);
+  }
+
+  if (msg.type === 'font-info') {
+    currentFont = { family: msg.family, style: msg.style };
+    if (allFamilies[msg.family]) {
+      $fontFamily.value = msg.family;
+      populateStyles();
+      $fontStyle.value = msg.style;
+    }
+    if (msg.size) {
+      $fontSize.value = msg.size;
+    }
+    if (msg.textCase) {
+      $caseBtns.forEach(b => {
+        b.classList.toggle('active', b.dataset.case === msg.textCase);
+      });
+    }
+  }
+
+  if (msg.type === 'measure-progress') {
+    const pct = Math.round((msg.done / msg.total) * 100);
+    $progressFill.style.width = pct + '%';
+  }
+
+  if (msg.type === 'measure-results') {
+    resultWords = msg.words;
+    $resultsTitle.textContent = `Results — ${msg.targetWidth}px`;
+    renderResults(resultWords);
+    $measureBtn.disabled = false;
+    $measureBtn.textContent = 'Find Words';
+    $progressWrap.style.display = 'none';
+  }
+
+  if (msg.type === 'reference-width') {
+    const w = Math.round(msg.width);
+    $widthSlider.value = Math.min(1200, Math.max(10, w));
+    $widthNum.value = w;
+    currentTargetWidth = w;
+  }
+
+  if (msg.type === 'measure-error') {
+    showError(msg.error);
+    $measureBtn.disabled = false;
+    $measureBtn.textContent = 'Find Words';
+    $progressWrap.style.display = 'none';
+  }
+
+  if (msg.type === 'frame-generated') {
+    $insertBtn.disabled = false;
+    $insertBtn.textContent = 'Insert into Figma';
+  }
+};
+</script>
+</body>
+</html>

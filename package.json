@@ -1,0 +1,14 @@
+{
+  "name": "waterfall-figma-plugin",
+  "version": "1.0.0",
+  "description": "Generate lists of words that share the same rendered pixel width in a given font - useful for font proofing, specimen text, and creative exploration.",
+  "scripts": {
+    "build": "npx esbuild code.ts --bundle --outfile=code.js --target=es2020 --platform=neutral && node build-ui.js",
+    "watch": "concurrently \"npx esbuild code.ts --bundle --outfile=code.js --target=es2020 --platform=neutral --watch\" \"node build-ui.js --watch\""
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.98.0",
+    "esbuild": "^0.20.0",
+    "concurrently": "^8.2.0"
+  }
+}
