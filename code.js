@@ -46,7 +46,8 @@ function readFontFromSelection() {
     size: currentFont.size,
     letterSpacing: currentFont.letterSpacing,
     textCase: currentFont.textCase,
-    openTypeFeatures: currentFont.openTypeFeatures
+    openTypeFeatures: currentFont.openTypeFeatures,
+    width: Math.round(textNode.width)
   });
 }
 figma.on("selectionchange", readFontFromSelection);

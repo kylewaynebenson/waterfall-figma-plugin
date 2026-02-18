@@ -72,6 +72,7 @@ function readFontFromSelection() {
     letterSpacing: currentFont.letterSpacing,
     textCase: currentFont.textCase,
     openTypeFeatures: currentFont.openTypeFeatures,
+    width: Math.round(textNode.width),
   });
 }
 

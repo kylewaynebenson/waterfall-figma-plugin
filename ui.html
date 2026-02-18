@@ -305,6 +305,16 @@
     padding: 4px 0;
   }
 
+  /* Side-by-side sections */
+  .row-pair {
+    display: flex;
+    gap: 8px;
+  }
+  .row-pair > .row-stack {
+    flex: 1;
+    min-width: 0;
+  }
+
   /* Font dropdown pair */
   .font-selects {
     display: flex;
@@ -350,6 +360,7 @@
     flex-shrink: 0;
   }
   .actions-row .btn { flex: 1; }
+  .actions-row .btn-secondary { flex: 0 0 auto; }
 
   /* Loading spinner */
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -400,21 +411,30 @@
       <div class="hint">Select a text layer to auto-detect font settings, or choose above.</div>
     </div>
 
-    <!-- 2. Dictionary -->
-    <div class="row-stack">
-      <div class="section-label">Dictionary</div>
-      <div class="row gap-4">
-        <select id="dictSelect" class="flex-1">
-          <option value="latin" selected>Basic Latin</option>
-          <option value="cyrillic">Cyrillic</option>
-          <option value="greek">Greek</option>
-          <option value="latin-extended">Latin Extended</option>
-          <option value="custom">Custom (.txt upload)</option>
-        </select>
-        <input type="file" id="dictFile" accept=".txt" class="file-input">
-        <button id="dictUploadBtn" class="btn btn-secondary" style="display:none;">Upload</button>
+    <!-- 2. Dictionary + Must Include (side by side) -->
+    <div class="row-pair">
+      <div class="row-stack">
+        <div class="section-label">Dictionary</div>
+        <div class="row gap-4">
+          <select id="dictSelect" class="flex-1">
+            <option value="latin" selected>Basic Latin</option>
+            <option value="cyrillic">Cyrillic</option>
+            <option value="greek">Greek</option>
+            <option value="latin-extended">Latin Extended</option>
+            <option value="custom">Custom (.txt upload)</option>
+          </select>
+          <input type="file" id="dictFile" accept=".txt" class="file-input">
+          <button id="dictUploadBtn" class="btn btn-secondary" style="display:none;">Upload</button>
+        </div>
+        <div id="dictInfo" class="hint">Basic Latin — loading…</div>
       </div>
-      <div id="dictInfo" class="hint">Basic Latin — loading…</div>
+
+      <div class="row-stack">
+        <div class="section-label">Must Include</div>
+        <div class="row gap-4">
+          <input type="text" id="mustInclude" placeholder="e.g. a, e, s" class="flex-1">
+        </div>
+      </div>
     </div>
 
     <!-- 3. Width -->
@@ -425,17 +445,8 @@
       </div>
       <div class="width-group">
         <input type="range" id="widthSlider" min="10" max="1200" value="200" step="5">
-        <input type="number" id="widthNum" min="10" max="1200" value="200" step="5" style="width:60px;text-align:center;">
+        <input type="number" id="widthNum" min="10" value="200" step="5" style="width:60px;text-align:center;">
         <span style="color:var(--color-text-tertiary);">px</span>
-      </div>
-    </div>
-
-    <!-- 4. Must include -->
-    <div class="row-stack">
-      <div class="section-label">Must Include</div>
-      <div class="row gap-4">
-        <input type="text" id="mustInclude" placeholder="e.g. a, e, s" class="flex-1">
-        <button id="randomizeBtn" class="btn btn-secondary">Shuffle</button>
       </div>
     </div>
 
@@ -468,6 +479,7 @@
 
   <!-- Bottom actions -->
   <div class="actions-row">
+    <button id="randomizeBtn" class="btn btn-secondary">Shuffle</button>
     <button id="insertBtn" class="btn btn-primary" disabled>Insert into Figma</button>
   </div>
 </div>
@@ -61949,8 +61961,8 @@ $widthSlider.addEventListener('input', () => {
 $widthNum.addEventListener('input', () => {
   let v = parseInt($widthNum.value, 10);
   if (isNaN(v)) return;
-  v = Math.max(10, Math.min(1200, v));
-  $widthSlider.value = v;
+  v = Math.max(10, v);
+  $widthSlider.value = Math.min(1200, v);
   currentTargetWidth = v;
 });
 
@@ -62069,6 +62081,19 @@ $insertBtn.addEventListener('click', () => {
 });
 
 // ——————————————————————————————————————————————
+// Text case display transform
+// ——————————————————————————————————————————————
+function applyCaseTransform(word) {
+  const tc = getTextCase();
+  switch (tc) {
+    case 'UPPER': return word.toUpperCase();
+    case 'LOWER': return word.toLowerCase();
+    case 'TITLE': return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    default: return word;
+  }
+}
+
+// ——————————————————————————————————————————————
 // Render results
 // ——————————————————————————————————————————————
 function renderResults(words) {
@@ -62094,7 +62119,7 @@ function renderResults(words) {
   for (const w of words) {
     const div = document.createElement('div');
     div.className = 'waterfall-word';
-    div.textContent = w;
+    div.textContent = applyCaseTransform(w);
     $waterfallList.appendChild(div);
   }
 
@@ -62139,6 +62164,12 @@ window.onmessage = (event) => {
         b.classList.toggle('active', b.dataset.case === msg.textCase);
       });
     }
+    if (msg.width) {
+      const w = Math.max(10, msg.width);
+      $widthSlider.value = Math.min(1200, w);
+      $widthNum.value = w;
+      currentTargetWidth = w;
+    }
   }
 
   if (msg.type === 'measure-progress') {
@@ -62156,8 +62187,8 @@ window.onmessage = (event) => {
   }
 
   if (msg.type === 'reference-width') {
-    const w = Math.round(msg.width);
-    $widthSlider.value = Math.min(1200, Math.max(10, w));
+    const w = Math.max(10, Math.round(msg.width));
+    $widthSlider.value = Math.min(1200, w);
     $widthNum.value = w;
     currentTargetWidth = w;
   }
